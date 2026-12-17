@@ -1,0 +1,17 @@
+services:
+  cnc-webui:
+    build: .
+    container_name: cnc-webui
+    user: "${UID:-1000}"
+    restart: unless-stopped
+    environment:
+      FLUIDNC_HOST: ${FLUIDNC_HOST:-192.168.1.116}
+      FLUIDNC_PORT: ${FLUIDNC_PORT:-23}
+      # Extra host names (comma separated) the page may be opened with; IP addresses always work.
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+    ports:
+      # Local only. Set BIND=0.0.0.0 to allow other devices on the LAN (there is no login).
+      - "${BIND:-127.0.0.1}:${WEB_PORT:-8095}:8090"
+    volumes:
+      - ./data:/data
+      - /etc/localtime:/etc/localtime:ro

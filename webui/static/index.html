@@ -1,0 +1,280 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CNC</title><style>
+:root{color-scheme:dark;--bg:#14171a;--card:#1e2327;--line:#343b41;--fg:#e8ecef;--dim:#9aa5ad;--acc:#4fb3a5;--red:#d8433b;--amb:#e0a53a}
+*{box-sizing:border-box}[hidden]{display:none!important}.mo{display:none}body{margin:0;background:var(--bg);color:var(--fg);font:15px system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+header .sp{flex:1}#state{font-weight:600;padding:4px 10px;border-radius:6px;background:var(--line)}
+#state.ok{background:#23584f}#state.run{background:#2b5a86}#state.bad{background:var(--red)}#state.hold{background:#7a5a18}
+main{display:grid;grid-template-columns:330px minmax(0,1fr) 330px;gap:12px;padding:12px}
+@media(max-width:1050px){main{grid-template-columns:minmax(0,1fr)}#hint{display:none}}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+h2{font-size:14px;margin:0 0 10px;color:var(--dim);font-weight:600}
+button,input,select{font:inherit;color:var(--fg);background:#2a3137;border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+button{cursor:pointer;flex-shrink:0}button:hover:not(:disabled){border-color:var(--acc)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc)}
+.go{background:#23675c}.stop{background:var(--red);font-weight:700;padding:10px 22px}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.row>button{flex:1}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:4px 2px;text-align:right}th{color:var(--dim);font-weight:400;font-size:13px}td:first-child,th:first-child{text-align:left}
+.big{font-size:25px;font-weight:600}.dim{color:var(--dim);font-size:13px}
+.jog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.jog button{height:46px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}label input{width:90px}
+canvas{width:100%;height:430px;display:block;background:#101315;border-radius:6px}
+#log{height:190px;overflow:auto;font:13px ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.error{color:#ff8d86}.warn{color:var(--amb)}.tx{color:var(--acc)}
+#files div{display:flex;gap:6px;margin-bottom:5px}#files .n{flex:1 1 0;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#files .sel{border-color:var(--acc)}
+#ed{display:flex;height:430px;border:1px solid var(--line);border-radius:6px;background:#101315;font:14px/20px ui-monospace,monospace}
+nav{display:flex;gap:4px}nav a{color:var(--dim);text-decoration:none;padding:8px 12px;border-radius:6px;white-space:nowrap}nav a:hover{color:var(--fg)}nav a.on{background:#2f383e;color:var(--fg);font-weight:600}
+nav a:focus-visible,summary:focus-visible{outline:2px solid var(--acc)}details{margin-top:10px}summary{cursor:pointer;color:var(--dim)}label select{max-width:120px}
+#hsize{font-size:20px;font-weight:600;margin-top:12px;font-variant-numeric:tabular-nums}#hleft{font-size:22px;font-weight:600;margin-bottom:4px}
+#chk div{padding:3px 0 3px 24px;position:relative}#chk div:before{content:"";position:absolute;left:3px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--amb)}#chk div.y:before{background:#4fb36b}
+#ramp{width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(220,65%,50%),hsl(125,65%,42%),hsl(30,65%,50%))}
+@media(max-width:700px){body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}.mo{display:inline}.de{display:none}main{padding:10px;gap:0;display:flex;flex-direction:column}main>div,main div[data-tab]{display:contents}#jobsec{order:-1}#consec{order:1}#left{font-size:20px}
+header{padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));gap:8px}header .stop{padding:12px 24px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}nav a,nav a.mo{flex:1;text-align:center;display:block;padding:14px 2px}
+#mini{display:flex;justify-content:space-around;padding:8px 10px;background:#181c1f;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line)}
+button,input,select{min-height:44px;font-size:16px}#tx,#ed{font-size:16px}#ed{line-height:20px;height:52vh}.jog button{height:62px;font-size:18px}canvas{height:290px}#log{height:46vh}label input[type=checkbox]{min-height:0}
+main section[data-m]{display:none}
+body[data-v=move] section[data-m~=move],body[data-v=run] section[data-m~=run],body[data-v=scan] section[data-m~=scan],body[data-v=files] section[data-m~=files],body[data-v=settings] section[data-m~=settings]{display:block}}
+.vh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}.vh h2{margin:0;overflow-wrap:anywhere}.vb,#v3o{display:flex;gap:6px}.vb button,.vb select{padding:5px 10px;min-height:34px}#cv.d3{touch-action:none;cursor:grab}
+#legend{gap:16px}#legend i{display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}#left{font-size:22px;font-weight:600;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+#gut{overflow:hidden;padding:8px 8px 8px 4px;text-align:right;color:#66717a;white-space:pre;min-width:48px;user-select:none}
+#tx{flex:1;border:0;border-radius:0;background:none;padding:8px;font:inherit;resize:none;white-space:pre;overflow:auto}
+input[type=range]{width:100%;padding:0;accent-color:var(--acc)}.on{border-color:var(--acc);background:#23584f}
+progress{width:100%;height:12px;accent-color:var(--acc)}#msg{padding:10px 14px 0}#ban{background:var(--red);color:#fff;font-weight:600;padding:12px 14px}.steps{display:flex;gap:6px;margin-top:10px}.steps button{flex:1;padding:8px 2px}button,a,label{touch-action:manipulation}#hist div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}#hist span:first-child{overflow-wrap:anywhere}#hist span:last-child{white-space:nowrap}
+</style></head><body>
+<header><b>CNC</b><nav><a class="mo" href="#move" data-go="move">Move</a><a href="#run" data-go="run"><span class="de">Run job</span><span class="mo">Job</span></a><a href="#scan" data-go="scan"><span class="de">Height map</span><span class="mo">Map</span></a><a class="mo" href="#files" data-go="files">Files</a><a href="#settings" data-go="settings"><span class="de">Machine settings</span><span class="mo">Settings</span></a></nav><span id="state">Offline</span><button id="conn">Connect</button><span class="dim" id="hint"></span><span class="sp"></span><button class="stop" id="stop">STOP</button></header>
+<div id="mini" class="mo"></div>
+<div id="ban" role="alert" hidden></div>
+<div id="msg" class="error" role="alert" hidden><span id="mt"></span> <button id="fix" hidden>Edit this line</button></div>
+<main><div>
+<section data-m="move"><h2>Position (mm)</h2><table><tr><th></th><th>Work</th><th>Machine</th><th></th></tr><tbody id="dro"></tbody></table>
+<div class="row"><button data-zero="XY">Zero XY</button><button data-zero="XYZ">Zero all</button><button id="gz">Go to XY zero</button></div></section>
+<section data-m="move"><h2>Jog</h2><div class="jog">
+<span></span><button data-j="Y1">Y+</button><span></span><button data-j="Z1">Z+</button>
+<button data-j="X-1">X−</button><button id="jc">Cancel</button><button data-j="X1">X+</button><span></span>
+<span></span><button data-j="Y-1">Y−</button><span></span><button data-j="Z-1">Z−</button></div>
+<div class="dim" style="margin-top:10px">Step (mm)</div><div class="steps" id="steps"></div>
+<label>Feed (mm/min)<input id="jf" type="number" value="500" min="1" max="6000"></label>
+<div class="row"><button id="unlock">Unlock alarm</button></div></section>
+</div><div>
+<section data-m="run scan" id="cvsec"><div class="vh"><h2 id="title">Top view</h2><span class="vb"><span id="v3o" hidden><select id="zx" aria-label="Height scale"><option value="1">Height ×1</option><option value="5">Height ×5</option><option value="20">Height ×20</option><option value="50">Height ×50</option></select><button id="vr">Reset view</button></span><button id="vt" class="on" aria-pressed="true">Top</button><button id="v3" aria-pressed="false">3D</button></span></div><canvas id="cv"></canvas><div class="dim" id="v3h" hidden style="margin-top:6px">Drag to turn, wheel or pinch to zoom, right-drag or two fingers to move.</div><div class="row dim" id="hlegend" hidden><span id="hlo">Low</span><span id="ramp"></span><span id="hhi">High</span><span class="dim">Heights are relative to the first point</span></div><div class="row dim" id="legend"><span><i style="background:#4fb36b"></i>Done</span><span><i style="background:#f0a830"></i>Buffered</span><span><i style="background:#5b7fa6"></i>Not run yet</span><span><i style="background:#59636b"></i>Travel</span></div><div class="dim" id="info" style="margin-top:8px">Select a file to preview it.</div></section>
+<section data-m="files" id="edsec" hidden><h2 id="edname"></h2><div id="ed"><div id="gut"></div><textarea id="tx" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="G-code"></textarea></div>
+<div class="row"><button class="go" id="save">Save</button><button id="saveas">Save as</button><button id="goto">Go to line</button><button id="edclose">Close</button></div><div class="dim" id="edinfo" style="margin-top:8px"></div></section>
+<div data-tab="settings" hidden><section data-m="settings"><h2>Machine connection</h2>
+<label>Choose a machine<select id="ms" style="flex:1;max-width:260px"></select></label>
+<label>Or type its IP address<input id="mi" inputmode="decimal" autocomplete="off" placeholder="192.168.1.116" style="width:160px"></label>
+<label>Port<input id="mp" type="number" min="1" max="65535" value="23"></label>
+<div class="row"><button class="go" id="muse">Connect to this machine</button><button id="mfind">Find on network</button><button id="mdel">Forget</button></div>
+<div class="dim" id="minfo" style="margin-top:8px"></div></section>
+<section data-m="settings"><h2>Machine maximums</h2><table><tr><th>Axis</th><th>Speed (mm/min)</th><th>Acceleration (mm/s²)</th></tr><tbody id="mx"></tbody></table><label><span>Apply again every time I connect</span><input type="checkbox" id="akeep" style="width:20px;height:20px"></label><div class="row"><button id="asave">Save maximums</button><button id="areset">Undo edits</button></div><div class="dim" id="mxi" style="margin-top:6px"></div></section></div>
+<section data-m="settings" id="consec"><h2>Console</h2><div id="log"></div><form class="row" id="cf"><input id="cmd" style="flex:1" placeholder="G-code or $ command (not checked against limits)" autocomplete="off"><button style="flex:none">Send</button></form></section>
+</div><div>
+<div data-tab="run">
+<section data-m="run" id="jobsec"><h2>Job</h2><div id="jobname" class="dim">No job</div><div id="left" hidden></div><progress id="pg" max="1" value="0"></progress><div id="jobinfo" class="dim"></div>
+<label><span>Follow height map</span><input type="checkbox" id="um" checked style="width:20px;height:20px"></label><div class="dim" id="uminfo"></div>
+<div class="row"><button id="trace">Trace outline 5 mm above</button></div>
+<div class="row"><button class="go" id="start">Start</button><button id="pause">Pause</button><button id="resume">Resume</button></div>
+<div class="row"><button id="cancel" style="border-color:var(--red)">Cancel job</button></div>
+</section>
+<section data-m="run"><h2>Live speed</h2>
+<label for="fo"><span>Milling (G1, G2, G3)</span><b id="fov">100%</b></label><input type="range" id="fo" min="10" max="200" value="100">
+<div class="row"><button data-fo="-10">−10%</button><button data-fo="0">100%</button><button data-fo="10">+10%</button></div>
+<label style="margin-top:12px"><span>Travel (G0)</span><b id="rov">100%</b></label>
+<div class="row"><button data-ro="25">25%</button><button data-ro="50">50%</button><button data-ro="100">100%</button></div>
+<div class="dim" id="fnow" style="margin-top:8px"></div></section>
+<section data-m="run"><h2>Live depth</h2><label><span>Adjustment</span><b id="adj">0.00 mm</b></label>
+<div class="row"><button data-d="-0.05">−0.05</button><button data-d="-0.01">−0.01</button><button data-d="0">0</button><button data-d="0.01">+0.01</button><button data-d="0.05">+0.05</button></div><div class="dim" style="margin-top:8px">Minus cuts deeper. It takes effect after the buffered moves, and resets with each job.</div></section>
+<section data-m="files"><h2>Files</h2><div id="files"></div><div class="row"><button id="up">Upload G-code</button><button id="new">New file</button><input type="file" id="fi" hidden accept=".nc,.gcode,.gc,.ngc,.tap,.cnc,.txt"></div></section>
+<section data-m="files"><h2>Job history</h2><div id="hist" class="dim">No jobs yet</div></section>
+
+</div>
+<div data-tab="scan" hidden>
+<section data-m="scan"><h2>Scan area</h2>
+<label>Size from file<select id="hfile" style="flex:1;max-width:210px"></select></label>
+<label>Margin around it (mm)<input id="hm" type="number" step="0.5" value="1" min="0" max="20"></label>
+<div id="hsize"></div><div class="dim" id="hsrc"></div>
+<details><summary>Edit area by hand</summary>
+<label>X from / to<span><input id="hx0" type="number" step="0.1" aria-label="X from"> <input id="hx1" type="number" step="0.1" aria-label="X to"></span></label>
+<label>Y from / to<span><input id="hy0" type="number" step="0.1" aria-label="Y from"> <input id="hy1" type="number" step="0.1" aria-label="Y to"></span></label>
+<div class="row"><button id="hauto">Use file size again</button></div></details>
+<label>Point spacing (mm)<input id="hs" type="number" value="10" min="1" max="50"></label>
+<details><summary>Probe settings</summary>
+<label>First point: max travel down<input id="hd" type="number" value="5" min="0.1" max="30"></label>
+<label>Max dip below first point<input id="hv" type="number" step="0.1" value="1" min="0.1" max="5"></label>
+<label>Clearance between points<input id="hc" type="number" step="0.1" value="1.5" min="0.5" max="10"></label>
+<label>Probe feed down (mm/min)<input id="hf" type="number" value="50" min="1" max="200"></label></details></section>
+<section data-m="scan"><h2>Scan</h2><div id="chk"></div>
+<div id="hleft" hidden></div><progress id="hp" max="1" value="0"></progress><div class="dim" id="hinfo"></div>
+<label><span>Travel speed X (mm/min)</span><input id="tx0" type="number" min="50" max="6000" step="50"></label>
+<label><span>Travel speed Y (mm/min)</span><input id="ty0" type="number" min="50" max="6000" step="50"></label>
+<div class="row"><button id="tset">Set travel speed</button><button id="tmax">Use maximum</button></div><div class="dim" id="tv" style="margin-top:6px"></div>
+<div class="row"><button class="go" id="scan">Start scan</button><button id="delmesh">Clear map</button></div></section>
+<section data-m="scan"><h2>Probe Z with touch plate</h2>
+<label>Plate thickness<input id="pt" type="number" step="0.01" value="0" min="0"></label>
+<label>Max travel down<input id="pd" type="number" value="5" min="0.1"></label>
+<label>Feed<input id="pf" type="number" value="30" min="1" max="200"></label>
+<label>Retract<input id="pr" type="number" value="2" min="0.1"></label>
+<div class="row"><button id="probe">Probe Z</button></div><div class="dim" id="pin"></div></section>
+</div>
+<div data-tab="settings" hidden>
+<section data-m="settings"><h2>Allowed travel (machine mm)</h2><div id="lim"></div><div class="row"><button id="savelim">Save limits</button></div><div class="dim" style="margin-top:8px">Machine zero is wherever the controller was powered on. Check these after every restart.</div></section>
+<section data-m="settings"><h2>Controller</h2><table><tbody id="ci"></tbody></table></section>
+</div>
+</div></main><script>
+const $=i=>document.getElementById(i),A=["X","Y","Z"];let S={},sel=null,chk=null,limInit=false,lastWco="";
+const say=m=>{$("msg").hidden=!m;$("mt").textContent=m||"";$("fix").hidden=true};
+let edf=null,saved="",gl=0;const dirty=()=>edf!==null&&$("tx").value!==saved;
+async function api(u,b,m="POST"){say();try{const r=await fetch("/api/"+u,{method:m,headers:b instanceof Blob?{}:{"Content-Type":"application/json"},body:b===undefined?undefined:b instanceof Blob?b:JSON.stringify(b)});
+ const j=await r.json();if(!r.ok){say(j.error||"Invalid value");return null}return j}catch(e){say("Cannot reach the web server");return null}}
+for(const a of A){$("mx").insertRow().innerHTML=`<td>${a}</td><td><input id="r${a}" type="number" min="50" max="6000" step="100" aria-label="${a} maximum speed" style="width:88px;text-align:right"></td><td><input id="a${a}" type="number" min="5" max="500" step="5" aria-label="${a} acceleration" style="width:84px;text-align:right"></td>`;const r=$("dro").insertRow();r.innerHTML=`<td>${a}</td><td class="big" id="w${a}">–</td><td id="m${a}">–</td><td><button data-zero="${a}">Zero</button></td>`;
+ const l=document.createElement("label");l.innerHTML=`${a}<span><input id="l${a}0" type="number" aria-label="${a} min"> <input id="l${a}1" type="number" aria-label="${a} max"></span>`;$("lim").append(l)}
+$("conn").onclick=()=>api(S.online?"disconnect":"connect");
+$("stop").onclick=()=>api("stop");
+document.querySelectorAll("[data-zero]").forEach(b=>b.onclick=()=>confirm(`Set work zero for ${b.dataset.zero} here?`)&&api("zero",{axes:b.dataset.zero}));
+document.querySelectorAll("[data-j]").forEach(b=>b.onclick=()=>api("jog",{axis:b.dataset.j[0],dist:+b.dataset.j.slice(1)*step,feed:+$("jf").value}));
+const setF=v=>api("override",{kind:"feed",value:Math.max(10,Math.min(200,v))});let drag=false;
+$("fo").oninput=()=>{drag=true;$("fov").textContent=$("fo").value+"%"};$("fo").onchange=async()=>{await setF(+$("fo").value);drag=false};
+document.querySelectorAll("[data-fo]").forEach(b=>b.onclick=()=>+b.dataset.fo?api("override",{kind:"feed",value:+b.dataset.fo,relative:true}):setF(100));
+document.querySelectorAll("[data-ro]").forEach(b=>b.onclick=()=>api("override",{kind:"rapid",value:+b.dataset.ro}));
+function gut(){const n=$("tx").value.split("\n").length;if(n!==gl){gl=n;$("gut").textContent=Array.from({length:n},(_,i)=>i+1).join("\n")+"\n\n"}$("gut").scrollTop=$("tx").scrollTop;$("edname").textContent=`Editor: ${edf}${dirty()?" (not saved)":""}`}
+function goLine(n){const t=$("tx"),L=t.value.split("\n");n=Math.max(1,Math.min(L.length,n));let a=0;for(let i=0;i<n-1;i++)a+=L[i].length+1;t.focus();t.setSelectionRange(a,a+L[n-1].length);t.scrollTop=(n-1)*20-180;gut()}
+async function edit(n,line){if(edf!==n){if(dirty()&&!confirm(`Discard unsaved changes to ${edf}?`))return;const r=await api("files/"+encodeURIComponent(n)+"/text",undefined,"GET");if(!r)return;edf=n;$("tx").value=r.text;saved=$("tx").value;gl=0}
+ const want=phone()?"files":"run";if(view!==want){location.hash=want;setTab()}$("edsec").hidden=false;$("edinfo").textContent="Changes apply the next time you press Start, not to a job already running.";gut();$("edsec").scrollIntoView({block:"center"});goLine(line||1)}
+async function save(n){const t=$("tx").value;if(!await api("files/"+encodeURIComponent(n),new Blob([t]),"PUT"))return;edf=n;saved=t;gut();await pick(n)}
+$("tx").oninput=gut;$("tx").onscroll=()=>{$("gut").scrollTop=$("tx").scrollTop};
+$("tx").onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key==="s"){e.preventDefault();save(edf)}};
+$("save").onclick=()=>save(edf);
+const ask=async(q,d)=>{let n=prompt(q,d);if(!n)return null;n=n.trim();if(!/\.(nc|gcode|gc|ngc|tap|cnc|txt)$/i.test(n))n+=".nc";const l=await api("files",undefined,"GET");return !l||(l.some(f=>f.name===n)&&!confirm(`Replace ${n}?`))?null:n};
+$("saveas").onclick=async()=>{const n=await ask("Save as",edf);if(n)save(n)};
+$("new").onclick=async()=>{if(dirty()&&!confirm(`Discard unsaved changes to ${edf}?`))return;const n=await ask("New file name","new.nc");if(!n)return;edf=n;saved="";$("tx").value="G21 G90 G94 G17\nG0 Z5\n";gl=0;$("edsec").hidden=false;$("edinfo").textContent="Press Save to create the file.";gut();$("tx").focus()};
+$("goto").onclick=()=>{const n=+prompt("Line number");if(n)goLine(n)};
+$("edclose").onclick=()=>{if(dirty()&&!confirm("Discard unsaved changes?"))return;edf=null;$("edsec").hidden=true};
+addEventListener("beforeunload",e=>{if(dirty())e.preventDefault()});
+$("cancel").onclick=async()=>{const was=/Run/.test(S.state||"");if(was&&!await api("rt/pause"))return;await new Promise(r=>setTimeout(r,50));
+ if(confirm("The job is paused. Cancel it?\n\nIt cannot be continued afterwards. The tool will be lifted up to 5 mm.\nOK = cancel the job, Cancel = keep going"))api("cancel");else if(was)api("rt/resume")};
+$("jc").onclick=()=>api("rt/jogcancel");$("pause").onclick=()=>api("rt/pause");$("resume").onclick=()=>api("rt/resume");
+$("gz").onclick=()=>confirm("Lift to 5 mm above Z zero if needed, then move XY to work zero?")&&api("gotozero",{feed:+$("jf").value});
+let step=1;[0.01,0.1,1,10,50].forEach(v=>{const b=document.createElement("button");b.textContent=v;b.className=v===step?"on":"";b.onclick=()=>{step=v;[...$("steps").children].forEach(c=>c.classList.toggle("on",c===b))};$("steps").append(b)});
+document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>api("depth",{delta:+b.dataset.d}));
+$("trace").onclick=()=>sel&&confirm(`Trace the outline of ${sel}?\n\nThe tool lifts to at least 5 mm above Z zero, goes around the milling area and comes back. Clamps taller than that will be hit.`)&&api("trace",{name:sel,height:5});
+async function hist(){const h=await api("history",undefined,"GET");if(h&&h.length)$("hist").replaceChildren(...h.slice(0,15).map(j=>{const d=document.createElement("div"),a=document.createElement("span"),b=document.createElement("span");a.textContent=j.name+(j.error?` (${j.error})`:"");b.textContent=`${j.status}, ${hms(j.secs)}, ${new Date(j.at*1000).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}`;if(j.status!=="done")b.className="error";d.append(a,b);return d}))}
+let histKey="";
+$("unlock").onclick=()=>api("unlock");
+$("probe").onclick=()=>confirm("Is the spindle off, and did the probe indicator change when you touched the plate to the tool?")&&api("probe",{dist:+$("pd").value,feed:+$("pf").value,thickness:+$("pt").value,retract:+$("pr").value});
+let jp=null,jpId=0,viewJob=false;
+async function getPath(id){jpId=id;viewJob=true;const r=await api("jobpath",undefined,"GET");if(r&&r.id===id){jp=r;const xs=r.path.map(p=>p[0]),ys=r.path.map(p=>p[1]),m=(a,f)=>a.reduce((p,c)=>f(p,c),0);jp.b=[m(xs,Math.min),m(xs,Math.max),m(ys,Math.min),m(ys,Math.max)]}else jpId=0;draw()}
+const hms=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h ${m}m`:m?`${m}m ${s%60}s`:`${s}s`};
+let mesh=null,meshVer=-1;const hv=i=>+$(i).value;
+const cnt=(a,b)=>Math.max(1,Math.ceil((b-a)/hv("hs")-1e-9))+1,areaOk=()=>["hx0","hx1","hy0","hy1"].every(i=>$(i).value!=="")&&hv("hx1")-hv("hx0")>=1&&hv("hy1")-hv("hy0")>=1&&hv("hs")>=1;
+const nx=()=>cnt(hv("hx0"),hv("hx1")),ny=()=>cnt(hv("hy0"),hv("hy1")),pts=()=>nx()*ny();
+let tab="run",custom=false,view="run",d3=false;const zex={run:1,scan:20},cam={a:-35,p:35,z:1,x:0,y:0};
+function set3(on){d3=on;$("vt").classList.toggle("on",!on);$("v3").classList.toggle("on",on);$("vt").setAttribute("aria-pressed",!on);$("v3").setAttribute("aria-pressed",on);$("v3o").hidden=$("v3h").hidden=!on;$("cv").classList.toggle("d3",on);draw()}
+$("vt").onclick=()=>set3(false);$("v3").onclick=()=>set3(true);$("vr").onclick=()=>{Object.assign(cam,{a:-35,p:35,z:1,x:0,y:0});draw()};$("zx").onchange=()=>{zex[tab]=+$("zx").value;draw()};
+{const c=$("cv"),P=new Map();const zoom=f=>{cam.z=Math.max(.3,Math.min(40,cam.z*f))};
+ c.onpointerdown=e=>{if(!d3)return;c.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY])};
+ c.onpointermove=e=>{const o=P.get(e.pointerId);if(!d3||!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];
+  if(P.size===2){const q=[...P].find(([k])=>k!==e.pointerId)[1],d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])||1;zoom(d([e.clientX,e.clientY],q)/d(o,q));cam.x+=dx/2;cam.y+=dy/2}
+  else if(e.buttons&2||e.shiftKey){cam.x+=dx;cam.y+=dy}else{cam.a+=dx*.4;cam.p=Math.max(5,Math.min(90,cam.p+dy*.4))}
+  P.set(e.pointerId,[e.clientX,e.clientY]);draw()};
+ c.onpointerup=c.onpointercancel=e=>P.delete(e.pointerId);c.oncontextmenu=e=>{if(d3)e.preventDefault()};
+ c.addEventListener("wheel",e=>{if(!d3)return;e.preventDefault();zoom(Math.exp(-e.deltaY*.0015));draw()},{passive:false})}
+function draw3(g,W,H,job){const scan=tab==="scan",ex=zex[tab]||1,J=S.job,off=S.mpos&&S.wpos?S.mpos.map((v,i)=>v-S.wpos[i]):[0,0,0],P=scan?[]:job?jp.path:chk?chk.path:[];
+ const M=scan&&mesh?{xs:mesh.xs.map(v=>v-off[0]),ys:mesh.ys.map(v=>v-off[1]),z:mesh.z.map(q=>q.map(v=>v===null?null:v-off[2]))}:null,area=scan&&areaOk()?[hv("hx0"),hv("hx1"),hv("hy0"),hv("hy1")]:null;
+ let b=[0,10,0,10,0,0],any=false;const add=(x,y,z)=>{if(!any){b=[Math.min(0,x),Math.max(0,x),Math.min(0,y),Math.max(0,y),Math.min(0,z),Math.max(0,z)];any=true}else{if(x<b[0])b[0]=x;if(x>b[1])b[1]=x;if(y<b[2])b[2]=y;if(y>b[3])b[3]=y;if(z<b[4])b[4]=z;if(z>b[5])b[5]=z}};
+ for(const p of P)add(p[0],p[1],p[2]);if(area){add(area[0],area[2],0);add(area[1],area[3],0)}
+ const all=M?M.z.flat().filter(v=>v!==null):[],lo=Math.min(...all),hi=Math.max(...all);if(M){const z=all.length?[lo,hi]:[0,0];add(M.xs[0],M.ys[0],z[0]);add(M.xs.at(-1),M.ys.at(-1),z[1])}
+ const C=[(b[0]+b[1])/2,(b[2]+b[3])/2,(b[4]+b[5])/2],R=Math.hypot(b[1]-b[0],b[3]-b[2],(b[5]-b[4])*ex)||10,k=(Math.min(W,H*1.35)-30)/R*cam.z,A=cam.a*Math.PI/180,E=cam.p*Math.PI/180,ca=Math.cos(A),sa=Math.sin(A),ce=Math.cos(E),se=Math.sin(E);
+ const X=(x,y)=>W/2+cam.x+((x-C[0])*ca-(y-C[1])*sa)*k,D=(x,y)=>(x-C[0])*sa+(y-C[1])*ca,Y=(x,y,z)=>H/2+cam.y-(D(x,y)*se+(z-C[2])*ex*ce)*k,mv=(x,y,z)=>g.moveTo(X(x,y),Y(x,y,z)),ln=(x,y,z)=>g.lineTo(X(x,y),Y(x,y,z));
+ const st=[1,5,10,20,50,100].find(v=>v*k>18)||100,f=Math.floor,c=Math.ceil,gx=[f(b[0]/st)*st,c(b[1]/st)*st],gy=[f(b[2]/st)*st,c(b[3]/st)*st];g.lineWidth=1;g.strokeStyle="#262d32";g.beginPath();for(let x=gx[0];x<=gx[1]+1e-6;x+=st){mv(x,gy[0],0);ln(x,gy[1],0)}for(let y=gy[0];y<=gy[1]+1e-6;y+=st){mv(gx[0],y,0);ln(gx[1],y,0)}g.stroke();
+ if(M&&all.length){const r=hi-lo||1,Q=[];for(let j=0;j<M.ys.length-1;j++)for(let i=0;i<M.xs.length-1;i++){const v=[M.z[j][i],M.z[j][i+1],M.z[j+1][i+1],M.z[j+1][i]];if(!v.includes(null))Q.push([D((M.xs[i]+M.xs[i+1])/2,(M.ys[j]+M.ys[j+1])/2),i,j,v])}
+  Q.sort((p,q)=>q[0]-p[0]);for(const[,i,j,v]of Q){g.fillStyle=`hsl(${220-190*((v[0]+v[1]+v[2]+v[3])/4-lo)/r},60%,42%)`;g.strokeStyle="#12161999";g.beginPath();mv(M.xs[i],M.ys[j],v[0]);ln(M.xs[i+1],M.ys[j],v[1]);ln(M.xs[i+1],M.ys[j+1],v[2]);ln(M.xs[i],M.ys[j+1],v[3]);g.closePath();g.fill();g.stroke()}
+  g.fillStyle="#eef2f4";M.z.forEach((q,j)=>q.forEach((v,i)=>{if(v!==null){g.beginPath();g.arc(X(M.xs[i],M.ys[j]),Y(M.xs[i],M.ys[j],v),2,0,7);g.fill()}}))}
+ if(M&&all.length){const z0=mesh.z[0][0]-off[2];$("hlo").textContent=(lo-z0).toFixed(3)+" mm";$("hhi").textContent=(hi-z0).toFixed(3)+" mm"}
+ if(area&&!M){g.setLineDash([6,4]);g.strokeStyle="#4fb3a5";g.beginPath();mv(area[0],area[2],0);ln(area[1],area[2],0);ln(area[1],area[3],0);ln(area[0],area[3],0);g.closePath();g.stroke();g.setLineDash([])}
+ const seg=(a,e,kind,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();let pen=false;for(let i=Math.max(1,a);i<Math.min(P.length,e);i++){const q=P[i],p=P[i-1];if(q[3]!==kind){pen=false;continue}if(!pen)mv(p[0],p[1],p[2]);ln(q[0],q[1],q[2]);pen=true}g.stroke()};
+ if(P.length){const r=job?c(J.ran/jp.step):0,e=job&&J.status==="running"?Math.max(r,c(J.sent/jp.step)):r;seg(0,P.length,0,"#4a535a",1);seg(e,P.length,1,"#5b7fa6",1.2);seg(0,r,1,"#4fb36b",1.6);seg(r,e,0,"#a8803a",1.5);seg(r,e,1,"#f0a830",3)}
+ const L=R*.12;g.font="12px system-ui";for(const[x,y,z,col,t]of[[L,0,0,"#e0665f","X"],[0,L,0,"#62b877","Y"],[0,0,L/ex,"#6aa0e0","Z"]]){g.strokeStyle=g.fillStyle=col;g.lineWidth=2;g.beginPath();mv(0,0,0);ln(x,y,z);g.stroke();g.fillText(t,X(x,y)+4,Y(x,y,z)-4)}
+ if(S.wpos){const[x,y,z]=S.wpos,px=X(x,y),py=Y(x,y,z);g.fillStyle="#e0a53a";g.beginPath();g.moveTo(px,py);g.lineTo(px-6,py-16);g.lineTo(px+6,py-16);g.closePath();g.fill();g.fillRect(px-3,py-34,6,18)}
+ g.fillStyle="#9aa5ad";g.fillText(`grid ${st} mm${ex>1?`, height ×${ex}`:""}`,8,H-8)}const phone=()=>matchMedia("(max-width:700px)").matches;
+function setTab(){const h=location.hash.slice(1);view=["move","run","scan","files","settings"].includes(h)?h:phone()?"move":"run";tab=view==="scan"||view==="settings"?view:"run";document.body.dataset.v=view;const cur=phone()?view:tab;document.querySelectorAll("[data-tab]").forEach(d=>d.hidden=d.dataset.tab!==tab);document.querySelectorAll("[data-go]").forEach(a=>{a.classList.toggle("on",a.dataset.go===cur);a.toggleAttribute("aria-current",a.dataset.go===cur)});$("edsec").hidden=tab!=="run"||edf===null;$("cvsec").hidden=tab==="settings";$("zx").value=zex[tab]||1;$("legend").hidden=tab==="scan";$("hlegend").hidden=tab!=="scan";$("info").hidden=tab==="scan";show();if(phone())scrollTo(0,0)}
+addEventListener("hashchange",setTab);
+function autoArea(){const A=chk&&chk.area;custom=false;if(A){const m=Math.max(0,hv("hm"));[["hx0",A[0]-m],["hx1",A[1]+m],["hy0",A[2]-m],["hy1",A[3]+m]].forEach(([k,v])=>$(k).value=v.toFixed(2))}areaText()}
+function hop(){const d=(hv("hx1")-hv("hx0"))/Math.max(1,nx()-1),v=(S.travel?S.travel[0]:1000)/60,a=S.accel&&S.accel[0]||25;return d>v*v/a?d/v+v/a:2*Math.sqrt(d/a)}
+function areaText(){const ok=areaOk(),n=ok?pts():0;$("hsize").textContent=ok?`${(hv("hx1")-hv("hx0")).toFixed(1)} × ${(hv("hy1")-hv("hy0")).toFixed(1)} mm`:"No area yet";
+ const sec=n*(hop()+hv("hc")/hv("hf")*60+0.8);$("hsrc").textContent=ok?`${nx()} × ${ny()} = ${n} points, roughly ${Math.max(1,Math.round(sec/60))} min. `+(custom?"Area edited by hand.":sel?`Size of ${sel} plus margin.`:"")+(n>600?" Too many: increase the spacing.":""):sel&&chk?"This file has no milling area. Enter the area by hand.":"Select a file, or enter the area by hand.";$("hauto").disabled=!(chk&&chk.area);draw()}
+$("hm").oninput=autoArea;$("hauto").onclick=autoArea;["hx0","hx1","hy0","hy1"].forEach(i=>$(i).oninput=()=>{custom=true;areaText()});["hs","hc","hf"].forEach(i=>$(i).oninput=areaText);
+$("hfile").onchange=()=>{if($("hfile").value)pick($("hfile").value)};
+$("scan").onclick=()=>confirm(`Scan ${pts()} points over ${$("hsize").textContent}?\n\nSpindle OFF. Probe wires on the bit and the copper. Tool within ${hv("hd")} mm above the board and clear of all clamps. The first point is at X${hv("hx0")} Y${hv("hy0")}.\n\nWork Z zero will be set to the copper surface.`)&&api("scan",{x0:hv("hx0"),x1:hv("hx1"),y0:hv("hy0"),y1:hv("hy1"),step:hv("hs"),down:hv("hd"),dev:hv("hv"),clear:hv("hc"),feed:hv("hf")});
+$("delmesh").onclick=()=>confirm("Clear the height map?")&&api("mesh",undefined,"DELETE");
+async function getMesh(v){meshVer=v;const r=await api("mesh",undefined,"GET");mesh=r&&r.mesh;draw()}
+let curM="",savedM=[],foundM=[],finding=false;const mkey=()=>`${$("mi").value.trim()}:${$("mp").value}`;
+function listM(){const o=[new Option("Saved and found machines","")];for(const k of new Set([...savedM,...foundM.map(m=>m.host+":23")])){const f=foundM.find(m=>m.host+":23"===k);o.push(new Option(k.replace(/:23$/,"")+(f?`, ${f.name||"FluidNC"} ${f.version}`:"")+(k===curM?" (current)":""),k))}$("ms").replaceChildren(...o);$("ms").value=[...$("ms").options].some(x=>x.value===mkey())?mkey():""}
+const fillM=k=>{const i=k.lastIndexOf(":");$("mi").value=k.slice(0,i);$("mp").value=k.slice(i+1);listM();show()};
+async function loadM(){const r=await api("machines",undefined,"GET");if(r){savedM=r.saved;fillM(r.current)}}
+$("ms").onchange=()=>{if($("ms").value)fillM($("ms").value)};$("mi").oninput=$("mp").oninput=()=>{listM();show()};$("mi").onkeydown=e=>{if(e.key==="Enter"&&!$("muse").disabled)$("muse").click()};
+$("muse").onclick=async()=>{const k=mkey();if(k!==S.machine&&!confirm(`Switch to ${k}?\n\nIt uses its own saved limits and speeds.${S.mesh?" The current height map will be cleared.":""}`))return;$("minfo").textContent=`Connecting to ${k}…`;const r=await api("machine",{host:$("mi").value.trim(),port:+$("mp").value});$("minfo").textContent=r?`Connected to ${k}.`:`Could not connect to ${k}. Still set to ${S.machine}.`;if(r)loadM()};
+$("mfind").onclick=async()=>{finding=true;show();const h=$("mi").value.trim()||(S.machine||"").split(":")[0];$("minfo").textContent=`Searching ${h.split(".").slice(0,3).join(".")}.1 to 254…`;const r=await api("find",{host:h});finding=false;foundM=r||[];listM();$("minfo").textContent=!r?"Search failed.":r.length?`Found ${r.length}: ${r.map(m=>m.host).join(", ")}. Choose it above.`:"No FluidNC machine answered. Is it switched on and on the same network?";show()};
+$("mdel").onclick=async()=>{const k=mkey();if(confirm(`Forget ${k} and its saved limits and speeds?`)&&await api("machine",{host:$("mi").value.trim(),port:+$("mp").value},"DELETE"))loadM()};
+let trEdit=false;const setT=async(x,y)=>{if(![x,y].every(v=>v>=50&&v<=6000))return say("Travel speed must be 50 to 6000 mm/min");if(await api("travel",{x,y})){setTimeout(()=>{trEdit=false;show()},300)}};
+["tx0","ty0"].forEach(i=>{$(i).oninput=()=>{trEdit=true;show()};$(i).onkeydown=e=>{if(e.key==="Enter")$("tset").click()}});
+$("tset").onclick=()=>setT(+$("tx0").value,+$("ty0").value);$("tmax").onclick=()=>setT(6000,6000);
+let accEdit=false,ver=null;A.forEach(a=>$("a"+a).oninput=$("r"+a).oninput=()=>{accEdit=true;show()});$("akeep").onchange=()=>{accEdit=true;show()};$("areset").onclick=()=>{accEdit=false;show()};
+$("asave").onclick=async()=>{const v=A.map(a=>+$("a"+a).value);const q=A.map(a=>+$("r"+a).value);if(v.some(x=>!(x>=5&&x<=500))||q.some(x=>!(x>=50&&x<=6000)))return say("Speed must be 50 to 6000 mm/min, acceleration 5 to 500 mm/s²");
+ if(!confirm(`Save maximums?\n\n${A.map((a,i)=>`${a}: ${S.rate[i]} → ${q[i]} mm/min, ${S.accel[i]} → ${v[i]} mm/s²`).join("\n")}\n\nToo high makes motors miss steps, and the machine cannot detect that. Test with the tool clear of the board.`))return;
+ if(await api("motion",{rate:q,accel:v,remember:$("akeep").checked}))setTimeout(()=>{accEdit=false;show()},400)};
+$("savelim").onclick=()=>api("limits",Object.fromEntries(A.map(a=>[a,[+$("l"+a+0).value,+$("l"+a+1).value]])));
+$("cf").onsubmit=e=>{e.preventDefault();const v=$("cmd").value.trim();if(v){api("command",{text:v});$("cmd").value=""}};
+$("up").onclick=()=>$("fi").click();
+$("fi").onchange=async()=>{const f=$("fi").files[0];$("fi").value="";if(f&&await api("files/"+encodeURIComponent(f.name),f,"PUT")){await list();pick(f.name)}};
+$("start").onclick=()=>{if(!sel||!chk)return;if(dirty()&&edf===sel)return say("Save your changes in the editor first");const z=`Z ${chk.lo[2].toFixed(2)} to ${chk.hi[2].toFixed(2)}`;
+ if(confirm(`Run ${sel}?\n\nWork range ${z} mm.${chk.spindle?"\nThis file turns the spindle ON.":""}${S.mesh?($("um").checked?"\nFollowing the height map.":"\nNOT using the height map."):"\nNo height map."}\nKeep a hand on the power switch.`))api("start",{name:sel,spindle:chk.spindle,mesh:!!S.mesh&&$("um").checked})};
+async function list(){const l=await api("files",undefined,"GET");if(!l)return;$("hfile").replaceChildren(new Option(l.length?"Choose a file":"No files: upload one first",""),...l.map(f=>new Option(f.name,f.name)));$("hfile").value=sel||"";$("files").replaceChildren(...l.map(f=>{const d=document.createElement("div"),b=document.createElement("button"),x=document.createElement("button"),e=document.createElement("button");e.textContent="Edit";e.onclick=()=>edit(f.name);
+ b.className="n"+(f.name===sel?" sel":"");b.textContent=f.name;b.title=f.name;b.onclick=()=>{pick(f.name);if(phone())location.hash="run"};x.textContent="Delete";x.onclick=async()=>{if(confirm(`Delete ${f.name}?`)){await api("files/"+encodeURIComponent(f.name),undefined,"DELETE");if(sel===f.name){sel=chk=null;areaText()}if(edf===f.name){edf=null;$("edsec").hidden=true}list()}};d.append(b,e,x);return d}))}
+async function pick(n){sel=n;chk=null;viewJob=false;list();const c=await api("files/"+encodeURIComponent(n)+"/check",undefined,"GET");if(sel!==n)return;chk=c;const bl=/^Line (\d+):/.exec($("mt").textContent);if(!c&&bl){$("fix").hidden=false;$("fix").onclick=()=>edit(n,+bl[1])}
+ $("info").textContent=c?`${c.lines} lines, about ${hms(c.seconds)} to run. `+A.map((a,i)=>`${a} ${c.lo[i].toFixed(2)} to ${c.hi[i].toFixed(2)}`).join(", ")+(c.spindle?". Starts the spindle.":"")+(c.warnings.length?" "+c.warnings.join("; "):""):"This file cannot be run: see the message at the top.";autoArea()}
+function draw(){const c=$("cv"),d=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;if(!W)return;if(c.width!==W*d||c.height!==H*d){c.width=W*d;c.height=H*d}const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+ const J=S.job,job=jp&&J&&jp.id===J.id&&(viewJob||J.status==="running");$("title").textContent="Top view"+(job?`: ${J.name} (${J.status})`:sel?": "+sel:"");
+ let x0=-10,x1=50,y0=-10,y1=40;if(job)[x0,x1,y0,y1]=jp.b;else if(chk&&tab==="run"){x0=Math.min(0,chk.lo[0]);x1=Math.max(0,chk.hi[0]);y0=Math.min(0,chk.lo[1]);y1=Math.max(0,chk.hi[1])}
+ const scanV=tab==="scan";if(scanV){const b=[];if(areaOk())b.push([hv("hx0"),hv("hx1"),hv("hy0"),hv("hy1")]);if(mesh&&S.mpos&&S.wpos){const ox=S.mpos[0]-S.wpos[0],oy=S.mpos[1]-S.wpos[1];b.push([mesh.xs[0]-ox,mesh.xs.at(-1)-ox,mesh.ys[0]-oy,mesh.ys.at(-1)-oy])}if(b.length){x0=Math.min(0,...b.map(v=>v[0]));x1=Math.max(0,...b.map(v=>v[1]));y0=Math.min(0,...b.map(v=>v[2]));y1=Math.max(0,...b.map(v=>v[3]))}$("title").textContent="Height map"+(sel?`: ${sel}`:"")}
+ if(d3){$("title").textContent=$("title").textContent.replace("Top view","3D view");return draw3(g,W,H,job)}
+ const s=Math.min((W-50)/Math.max(x1-x0,1),(H-50)/Math.max(y1-y0,1)),X=x=>W/2+(x-(x0+x1)/2)*s,Y=y=>H/2-(y-(y0+y1)/2)*s;
+ const st=[1,5,10,50,100].find(v=>v*s>25)||100;g.lineWidth=1;g.strokeStyle="#22282d";g.beginPath();for(let x=Math.ceil((x0-W/s)/st)*st;X(x)<W;x+=st){g.moveTo(X(x),0);g.lineTo(X(x),H)}for(let y=Math.ceil((y0-H/s)/st)*st;Y(y)>0;y+=st){g.moveTo(0,Y(y));g.lineTo(W,Y(y))}g.stroke();
+ const heat=v=>`hsl(${220-190*v},65%,46%)`;
+ if(mesh&&S.mpos&&S.wpos){const ox=S.mpos[0]-S.wpos[0],oy=S.mpos[1]-S.wpos[1],all=mesh.z.flat().filter(v=>v!==null),a=Math.min(...all),r=Math.max(...all)-a||1,z0=mesh.z[0][0];
+  g.globalAlpha=scanV?.6:.3;for(let j=0;j<mesh.ys.length-1;j++)for(let i=0;i<mesh.xs.length-1;i++){const c=[mesh.z[j][i],mesh.z[j][i+1],mesh.z[j+1][i],mesh.z[j+1][i+1]];if(c.includes(null))continue;g.fillStyle=heat(((c[0]+c[1]+c[2]+c[3])/4-a)/r);const xa=X(mesh.xs[i]-ox),xb=X(mesh.xs[i+1]-ox),ya=Y(mesh.ys[j+1]-oy),yb=Y(mesh.ys[j]-oy);g.fillRect(xa,ya,xb-xa,yb-ya)}g.globalAlpha=1;
+  const room=scanV&&(mesh.xs[1]-mesh.xs[0])*s>32&&(mesh.ys[1]-mesh.ys[0])*s>26;g.font="11px system-ui";g.textAlign="center";
+  for(let j=0;j<mesh.ys.length;j++)for(let i=0;i<mesh.xs.length;i++){const v=mesh.z[j][i],px=X(mesh.xs[i]-ox),py=Y(mesh.ys[j]-oy);g.fillStyle=v===null?"#66717a":"#eef2f4";g.beginPath();g.arc(px,py,scanV?2.5:1.5,0,7);g.fill();if(room&&v!==null)g.fillText((v-z0).toFixed(2),px,py-7)}g.textAlign="left";
+  $("hlo").textContent=all.length?(a-z0).toFixed(3)+" mm":"Low";$("hhi").textContent=all.length?(a+r-z0).toFixed(3)+" mm":"High"}
+ else{$("hlo").textContent="Low";$("hhi").textContent="High"}
+ if(scanV&&areaOk()&&!(S.scan&&S.scan.status==="running")){g.setLineDash([6,4]);g.strokeStyle="#4fb3a5";g.strokeRect(X(hv("hx0")),Y(hv("hy1")),(hv("hx1")-hv("hx0"))*s,(hv("hy1")-hv("hy0"))*s);g.setLineDash([]);
+  if(!mesh&&pts()<=600){g.fillStyle="#4fb3a5";const n=nx(),m=ny();for(let i=0;i<n;i++)for(let j=0;j<m;j++){g.beginPath();g.arc(X(hv("hx0")+(hv("hx1")-hv("hx0"))*i/(n-1)),Y(hv("hy0")+(hv("hy1")-hv("hy0"))*j/(m-1)),2.5,0,7);g.fill()}}}
+ g.strokeStyle="#8a4b48";g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(0)+24,Y(0));g.stroke();g.strokeStyle="#4b8a5a";g.beginPath();g.moveTo(X(0),Y(0));g.lineTo(X(0),Y(0)-24);g.stroke();
+ const P=job?jp.path:chk?chk.path:[],seg=(a,b,k,col,w)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();let pen=false;for(let i=Math.max(1,a);i<Math.min(P.length,b);i++){const q=P[i];if(q[3]!==k){pen=false;continue}if(!pen)g.moveTo(X(P[i-1][0]),Y(P[i-1][1]));g.lineTo(X(q[0]),Y(q[1]));pen=true}g.stroke()};
+ const r=job?Math.ceil(J.ran/jp.step):0,b=job&&J.status==="running"?Math.max(r,Math.ceil(J.sent/jp.step)):r;
+ if(scanV){g.globalAlpha=.45;seg(0,P.length,1,"#a9b6bf",1);g.globalAlpha=1}else{seg(0,P.length,0,"#59636b",1);seg(b,P.length,1,"#5b7fa6",1.2);seg(0,r,1,"#4fb36b",1.6);seg(r,b,0,"#a8803a",1.5);seg(r,b,1,"#f0a830",3)}g.lineWidth=1;
+ if(S.wpos){g.fillStyle="#e0a53a";g.beginPath();g.arc(X(S.wpos[0]),Y(S.wpos[1]),5,0,7);g.fill()}
+ g.fillStyle="#9aa5ad";g.font="12px system-ui";g.fillText(`grid ${st} mm`,8,H-8)}
+function show(){const st=S.state||"Offline",e=$("state"),j=S.job,scn=S.scan&&S.scan.status==="running",run=(j&&j.status==="running")||!!scn,idle=st==="Idle"&&!run,hold=st.startsWith("Hold");
+ e.textContent=st;e.className=/Alarm/.test(st)?"bad":hold?"hold":st==="Idle"?"ok":/Run|Jog/.test(st)?"run":"";
+ $("conn").textContent=S.online?"Disconnect":"Connect";$("conn").disabled=!!run;$("hint").textContent=(S.machine||"").replace(/:23$/,"")+(S.online?`, feed ${S.feed} mm/min`:"");if(S.machine&&S.machine!==curM){curM=S.machine;limInit=false;accEdit=trEdit=false;loadM()}$("muse").disabled=run||(S.online&&mkey()===S.machine);$("mfind").disabled=run||finding;$("mdel").disabled=!savedM.includes(mkey())||mkey()===S.machine;
+ A.forEach((a,i)=>{$("w"+a).textContent=S.wpos?S.wpos[i].toFixed(3):"–";$("m"+a).textContent=S.mpos?S.mpos[i].toFixed(3):"–";if(!limInit&&S.limits){$("l"+a+0).value=S.limits[a][0];$("l"+a+1).value=S.limits[a][1]}});if(S.limits)limInit=true;
+ A.forEach((a,i)=>{if(!accEdit){$("r"+a).value=S.rate&&S.rate[i]!=null?S.rate[i]:"";$("a"+a).value=S.accel&&S.accel[i]!=null?S.accel[i]:""}});if(!accEdit)$("akeep").checked=!!S.savedMotion;$("asave").disabled=!idle||!accEdit;$("areset").disabled=!accEdit;$("mxi").textContent=!S.online?"Connect to read these from the controller.":(S.rate||[]).includes(null)||(S.accel||[]).includes(null)?"The controller did not report every value.":"Read from the controller.";
+ $("stop").disabled=!S.online;document.querySelectorAll("[data-zero],#gz,#probe").forEach(b=>b.disabled=!idle);document.querySelectorAll("[data-j]").forEach(b=>b.disabled=run||!/Idle|Jog/.test(st));
+ $("jc").disabled=st!=="Jog";$("unlock").disabled=!/Alarm/.test(st);const jr=!!j&&j.status==="running",off=/offline/i.test(st),lost=j&&j.status==="failed"&&!S.online&&/onnection lost/.test(j.error||"");
+ $("ban").hidden=!(lost||(off&&st!=="Offline")||/Alarm/.test(st));$("ban").textContent=lost?"Connection to the machine was lost during a job. If it is still moving, cut the power. STOP cannot reach it.":/Alarm/.test(st)?"The controller is in Alarm and will not move. Check the machine, then press Unlock alarm.":"The web server is not answering. The STOP button will not work: use the power switch.";
+ $("mini").innerHTML=A.map((a,i)=>`<span><span class="dim">${a}</span> ${S.wpos?S.wpos[i].toFixed(2):"–"}</span>`).join("");
+ document.querySelectorAll("[data-d]").forEach(b=>b.disabled=!jr);$("adj").textContent=`${j&&j.adj>0?"+":""}${(j&&j.adj||0).toFixed(2)} mm`;$("trace").disabled=!idle||!chk||!chk.area;
+ const hk=j?j.id+j.status:"";if(hk!==histKey){histKey=hk;hist()}
+ $("cancel").disabled=!(j&&j.status==="running");$("start").disabled=!idle||!chk;$("pause").disabled=!/Run/.test(st);$("resume").disabled=!hold;const ov=S.ov||[100,100];document.querySelectorAll("#fo,[data-fo],[data-ro]").forEach(b=>b.disabled=!S.online);if(!drag){$("fo").value=ov[0];$("fov").textContent=ov[0]+"%"}$("rov").textContent=ov[1]+"%";document.querySelectorAll("[data-ro]").forEach(b=>b.classList.toggle("on",+b.dataset.ro===ov[1]));$("fnow").textContent=S.online?`Moving at ${Math.round(S.feed)} mm/min now`:"";
+ const pin=S.online?`Probe input: ${S.pins.includes("P")?"TRIGGERED":"open"}. ${S.probeSeen?"Tested.":"Not tested: touch the tool to the copper for a second."}`:"";$("pin").textContent=pin;
+ if(S.travel&&!trEdit){$("tx0").value=S.travel[0];$("ty0").value=S.travel[1]}$("tset").disabled=!trEdit;$("ci").innerHTML=[["Address",S.machine||"–"],["State",S.state||"Offline"],["Work zero at machine",S.mpos&&S.wpos?S.mpos.map((v,i)=>(v-S.wpos[i]).toFixed(2)).join(", "):"–"],["Probe input",S.online?(S.pins.includes("P")?"Triggered":"Open"):"–"],["Height map",S.mesh?(S.meshProblem||"Ready"):"None"]].map(([k,v])=>`<tr><td class="dim">${k}</td><td>${String(v).replace(/[<&]/g,"")}</td></tr>`).join("");$("tv").textContent=trEdit?"Not applied yet: press Set travel speed.":`Machine maximum: X ${S.rate&&S.rate[0]||"–"}, Y ${S.rate&&S.rate[1]||"–"}. Works during a scan too.`;const sc=S.scan,tested=S.probeSeen&&!S.pins.includes("P");$("scan").disabled=!idle||!areaOk()||pts()>600||!tested;$("delmesh").disabled=run||!S.mesh;
+ $("chk").innerHTML=[[S.online,S.online?"Machine connected":"Press Connect first"],[S.probeSeen,S.probeSeen?"Probe tested":"Touch the bit to the copper for a second to test the probe"],[S.online&&!S.pins.includes("P"),S.online&&S.pins.includes("P")?"Probe is TRIGGERED now":"Probe is open"],[areaOk(),areaOk()?"Scan area set":"Choose a file or enter an area"]].map(([y,t])=>`<div class="${y?"y":""}">${t}</div>`).join("");
+ $("hp").value=sc?sc.done/sc.total:0;$("hleft").hidden=!scn||!sc.done;if(scn&&sc.done)$("hleft").textContent=hms(sc.secs/sc.done*(sc.total-sc.done))+" left";
+ $("hinfo").textContent=sc?`${sc.done} of ${sc.total} points`+(sc.lo!==null?`, height ${sc.lo.toFixed(3)} to ${sc.hi.toFixed(3)} mm`:"")+(sc.error?". "+sc.error:sc.status==="done"?". Finished, Z zero is the copper surface.":""):"";$("hinfo").className=sc&&sc.error?"error":"dim";
+ $("um").disabled=!S.mesh;$("uminfo").textContent=S.mesh?(S.meshProblem||"Ready"):"No height map yet. Make one in the Height map tab.";$("uminfo").className=S.mesh&&S.meshProblem?"error":"dim";if(S.meshVer!==undefined&&S.meshVer!==meshVer)getMesh(S.meshVer);
+ if(j){$("jobname").textContent=`${j.name}: ${j.status}`;$("pg").value=j.acked/j.total;$("jobinfo").textContent=`${j.acked} of ${j.total} lines accepted, ${hms(j.elapsed)} elapsed${j.error?". "+j.error:""}`;$("jobinfo").className=j.error?"error":"dim";const L=j.status==="running"&&j.left!==null;$("left").hidden=!L;if(L)$("left").textContent=hold?`${hms(j.left)} left, paused`:`${hms(j.left)} left, ends about ${new Date(Date.now()+j.left*1000).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}`;if(j.id!==jpId)getPath(j.id)}draw()}
+function ws(){const s=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");$("log").replaceChildren();
+ s.onmessage=m=>{S=JSON.parse(m.data);if(ver===null)ver=S.ver;else if(S.ver&&S.ver!==ver){if(!dirty())return location.reload();say("The UI was updated. Save your file, then refresh the page")}const L=$("log"),end=L.scrollHeight-L.scrollTop-L.clientHeight<30;for(const e of S.log){const d=document.createElement("div");d.className=e.k;d.textContent=e.t+" "+e.m;L.append(d)}while(L.childNodes.length>500)L.firstChild.remove();if(S.log.length&&end)L.scrollTop=L.scrollHeight;show()};
+ s.onclose=()=>{S={state:"Web server offline",job:S.job,limits:S.limits};show();setTimeout(ws,1500)}}
+let wasPhone=phone();addEventListener("resize",()=>{if(phone()!==wasPhone){wasPhone=phone();setTab()}draw()});hist();list();areaText();setTab();ws();
+</script></body></html>
